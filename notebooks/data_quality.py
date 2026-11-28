@@ -50,11 +50,11 @@ notebook_parameters = parameters().data_quality
 
 paths = parameters().paths
 
-prices_path = get_repo_root() / paths.prices
+prices_path = get_repo_root() / paths.clean_prices
 
-assets_path = get_repo_root() / paths.assets
+assets_path = get_repo_root() / paths.clean_assets
 
-audit_path = get_repo_root() / paths.audit
+audit_path = get_repo_root() / paths.clean_audit
 
 tables_path = get_repo_root() / paths.tables
 

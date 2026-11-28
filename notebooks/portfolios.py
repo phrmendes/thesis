@@ -49,15 +49,15 @@ notebook_parameters = parameters().portfolios
 
 paths = parameters().paths
 
-prices_path = get_repo_root() / paths.prices
+prices_path = get_repo_root() / paths.clean_prices
 
 tables_path = get_repo_root() / paths.tables
 
 images_path = get_repo_root() / paths.images
 
-buy_and_hold_path = get_repo_root() / paths.buy_and_hold
+buy_and_hold_path = get_repo_root() / paths.portfolio_values
 
-portfolio_path = get_repo_root() / paths.portfolio
+portfolio_path = get_repo_root() / paths.portfolio_summary
 
 universe_path = get_repo_root() / paths.portfolio_universe
 

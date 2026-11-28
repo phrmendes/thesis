@@ -1,5 +1,6 @@
 use ./lib/clean.nu [
     build-asset-universe
+    build-audit-counts
     build-clean-stages
     build-cleaned-prices
     check-outputs-current
@@ -106,7 +107,7 @@ export def --env "main data fetch" [
 # Build the cleaned daily prices from the raw snapshots.
 export def --env "main data clean" [
     --raw-dir: path = $RAW_DIR  # Folder with the raw snapshots.
-    --output: path  # Cleaned price path. Default: paths.prices in parameters.toml.
+    --output: path  # Cleaned price path. Default: paths.clean_prices in parameters.toml.
     --raw  # Delete the raw snapshots after the cleaned tables save.
     --force  # Rebuild even when no input changed.
     --debug  # Write debug messages to /tmp/thesis/log.txt.
@@ -114,9 +115,9 @@ export def --env "main data clean" [
     set-debug-mode $debug
 
     let parameters = (load-parameters)
-    let output = $output | default $parameters.paths.prices
+    let output = $output | default $parameters.paths.clean_prices
     let files = (list-snapshot-files $raw_dir)
-    let outputs = [$output $parameters.paths.audit $parameters.paths.assets]
+    let outputs = [$output $parameters.paths.clean_audit $parameters.paths.clean_assets]
 
     if (not $force) and (check-outputs-current $outputs [...$files $ITEMS_PATH $GLOBAL_PARAMETERS_PATH $PARAMETERS_PATH]) {
         print-message --level done $"($output) is current: no input changed"
@@ -152,9 +153,9 @@ export def --env "main data clean" [
 
     $cleaned | run-timed "save prices" --step 4 --of 6 {|frame| $frame | save-table $output }
 
-    $stages.audit | run-timed "save audit" --step 5 --of 6 {|frame| $frame | save-table $parameters.paths.audit }
+    $stages | run-timed "save audit" --step 5 --of 6 {|stages| build-audit-counts $stages | save-table $parameters.paths.clean_audit }
 
-    $assets | run-timed "save assets" --step 6 --of 6 {|frame| $frame | save-table $parameters.paths.assets }
+    $assets | run-timed "save assets" --step 6 --of 6 {|frame| $frame | save-table $parameters.paths.clean_assets }
 
     if $raw {
         try {
@@ -167,13 +168,20 @@ export def --env "main data clean" [
     print-message --level done $"Built ($output) with ($rows) rows"
 }
 
-# Rebuild the cleaned prices for each sensitivity variant, then summarize them in the sensitivity notebook.
+# Rebuild the cleaned prices for each sensitivity variant, run the sensitivity notebook, and delete the variant tables.
 export def --env "main sensitivity" [
     --raw-dir: path = $RAW_DIR  # Folder with the raw snapshots.
     --debug  # Write debug messages to /tmp/thesis/log.txt.
 ]: nothing -> nothing {
     set-debug-mode $debug
 
+    build-variant-prices $raw_dir
+    python ($NOTEBOOKS_DIR | path join "sensitivity.py")
+    remove-variant-prices
+}
+
+# Build one cleaned price table for each sensitivity variant except the baseline, which is the main table.
+def build-variant-prices [raw_dir: path]: nothing -> nothing {
     let files = (list-snapshot-files $raw_dir)
 
     if ($files | is-empty) {
@@ -181,13 +189,10 @@ export def --env "main sensitivity" [
     }
 
     let parameters = (load-parameters)
-    let variants = $parameters.sensitivity_variants
-    let output_dir = $parameters.paths.sensitivity
+    let variants = $parameters.sensitivity_variants | where name != "baseline"
     let total = $variants | length
     let snapshots = (load-snapshots $files)
     let items = (load-item-rarity)
-
-    mkdir $output_dir
 
     for entry in ($variants | enumerate) {
         let variant = $entry.item
@@ -195,7 +200,7 @@ export def --env "main sensitivity" [
         let min_day_share = $variant.min_day_share? | default $parameters.clean.min_day_share | into float
         let max_gap_days = $variant.max_gap_days? | default $parameters.clean.max_gap_days | into int
         let return_cap = $variant.return_cap? | default $parameters.clean.return_cap | into float
-        let path = $output_dir | path join $"($variant.name).parquet"
+        let path = $parameters.paths.variant_prices | str replace "{variant}" $variant.name
 
         $variant | run-timed $"variant ($variant.name)" --step ($entry.index + 1) --of $total {|_|
             let stages = (build-clean-stages $snapshots --min-observations $min_observations --min-day-share $min_day_share)
@@ -205,8 +210,15 @@ export def --env "main sensitivity" [
             | save-table $path
         }
     }
+}
 
-    python ($NOTEBOOKS_DIR | path join "sensitivity.py")
+# Delete the cleaned price tables of the sensitivity variants.
+def remove-variant-prices []: nothing -> nothing {
+    let parameters = (load-parameters)
+
+    for variant in ($parameters.sensitivity_variants | where name != "baseline") {
+        rm --force ($parameters.paths.variant_prices | str replace "{variant}" $variant.name)
+    }
 }
 
 # Run the notebooks and save each one with its code and results as output/notebooks/<name>.ipynb. It needs the pipeline outputs. The draft runs in the notebooks folder so the helpers import.
@@ -218,6 +230,10 @@ export def --env "main render" [
     mkdir $NOTEBOOK_OUTPUT_DIR
 
     for notebook in $NOTEBOOKS {
+        if $notebook.name == "sensitivity" {
+            build-variant-prices $RAW_DIR
+        }
+
         let source = $NOTEBOOKS_DIR | path join $"($notebook.name).py"
         let draft = $NOTEBOOKS_DIR | path join $"render-($notebook.name).ipynb"
 
@@ -225,6 +241,10 @@ export def --env "main render" [
             jupytext --to ipynb --output $draft $source
             jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=1800 --output $name --output-dir $NOTEBOOK_OUTPUT_DIR $draft
             rm --force $draft
+        }
+
+        if $notebook.name == "sensitivity" {
+            remove-variant-prices
         }
     }
 

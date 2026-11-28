@@ -27,9 +27,7 @@ paths = parameters().paths
 
 tables_path = get_repo_root() / paths.tables
 
-portfolio_path = get_repo_root() / paths.portfolio
-
-sensitivity_path = get_repo_root() / paths.sensitivity
+portfolio_path = get_repo_root() / paths.portfolio_summary
 
 selected_k = int(read_table("portfolio", portfolio_path)["assets"].item())
 
@@ -48,12 +46,14 @@ VARIANT_LABELS = {
     PRICE_WINDOW_NAME: f"Janela de preços (observações): {notebook_parameters.price_window_days}",
 }
 
+baseline = read_table("prices", get_repo_root() / paths.clean_prices)
+
 variant_prices = {
-    variant.name: read_table("prices", sensitivity_path / f"{variant.name}.parquet")
+    variant.name: baseline
+    if variant.name == "baseline"
+    else read_table("prices", get_repo_root() / paths.variant_prices.format(variant=variant.name))
     for variant in parameters().sensitivity_variants
 }
-
-baseline = variant_prices["baseline"]
 
 # %% [markdown]
 # ## Resultados sob diferentes critérios de limpeza

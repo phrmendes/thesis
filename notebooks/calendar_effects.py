@@ -38,7 +38,7 @@ notebook_parameters = parameters().calendar_effects
 
 paths = parameters().paths
 
-prices_path = get_repo_root() / paths.prices
+prices_path = get_repo_root() / paths.clean_prices
 
 tables_path = get_repo_root() / paths.tables
 

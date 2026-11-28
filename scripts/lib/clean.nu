@@ -176,45 +176,6 @@ export def build-clean-stages [
 
     let valid = $daily | filter-valid-daily-prices $selected $training
 
-    let is_valid = (
-        $valid
-        | polars select name date
-        | polars with-column (polars lit true | polars as valid)
-    )
-
-    let is_selected = (
-        $selected
-        | polars select name
-        | polars unique
-        | polars with-column (polars lit true | polars as selected)
-    )
-
-    let is_positive = (polars col positive)
-
-    let audit = (
-        $prices
-        | polars with-column (((polars col price | polars is-not-null)) and ((polars col price) > 0) | polars as positive)
-        | polars join $usable date date --left
-        | polars with-column (
-            polars when ((polars col usable | polars is-null)) false
-            | polars otherwise (polars col usable)
-            | polars as usable
-        )
-        | polars join $is_selected name name --left
-        | polars join $is_valid [name date] [name date] --left
-        | polars with-column (
-            polars when ($is_positive and (polars col usable) and (polars col selected | polars is-not-null)) true
-            | polars otherwise false
-            | polars as selected
-        )
-        | polars with-column (
-            polars when ((polars col valid | polars is-null)) false
-            | polars otherwise (polars col valid)
-            | polars as valid
-        )
-        | polars select name date price positive usable selected valid
-    )
-
     {
         raw: $prices
         min_mean_price: $min_mean_price
@@ -222,9 +183,50 @@ export def build-clean-stages [
         daily: $daily
         periods: $periods
         training: $training
+        selected: $selected
         valid: $valid
-        audit: $audit
     }
+}
+
+# Count the rows, assets and days of each cleaning stage. One row holds every count.
+export def build-audit-counts [stages: record]: nothing -> any {
+    let raw = $stages.raw
+    let daily = $stages.daily
+    let selected = $stages.selected
+    let valid = $stages.valid
+    let has_price = ((polars col price | polars is-not-null) and ((polars col price) > 0))
+    let positive = ($raw | polars filter $has_price | polars select name date)
+    let selected_rows = ($daily | polars join $selected name name --inner)
+
+    let counts = [
+        ($raw | polars select [
+            (polars len | polars as raw_rows)
+            (polars col name | polars n-unique | polars as raw_assets)
+        ])
+        ($positive | polars select [
+            (polars col date | polars n-unique | polars as snapshot_days)
+        ])
+        ($daily | polars select [
+            (polars len | polars as daily_rows)
+            (polars col name | polars n-unique | polars as daily_assets)
+            (polars col date | polars n-unique | polars as usable_days)
+            (polars col date | polars min | polars as first_price_day)
+            (polars col date | polars max | polars as last_price_day)
+        ])
+        ($selected_rows | polars select [
+            (polars col name | polars n-unique | polars as selected_assets)
+            (polars len | polars as selected_daily_rows)
+        ])
+        ($valid | polars select [
+            (polars len | polars as valid_rows)
+            (polars col name | polars n-unique | polars as valid_assets)
+        ])
+    ]
+
+    $counts
+    | each {|frame| $frame | polars collect | polars with-column (polars lit 1 | polars as key) }
+    | reduce {|frame, total| $total | polars join $frame key key }
+    | polars drop key
 }
 
 # Keep the daily price of one source. A missing price stays out of the table.

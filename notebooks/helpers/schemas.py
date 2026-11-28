@@ -50,13 +50,18 @@ SCHEMAS: dict[TableName, pl.Schema] = {
     ),
     "audit": pl.Schema(
         {
-            "name": pl.String(),
-            "date": pl.Date(),
-            "price": pl.Float64(),
-            "positive": pl.Boolean(),
-            "usable": pl.Boolean(),
-            "selected": pl.Boolean(),
-            "valid": pl.Boolean(),
+            "raw_rows": pl.UInt32(),
+            "raw_assets": pl.UInt32(),
+            "snapshot_days": pl.UInt32(),
+            "daily_rows": pl.UInt32(),
+            "daily_assets": pl.UInt32(),
+            "usable_days": pl.UInt32(),
+            "first_price_day": pl.Date(),
+            "last_price_day": pl.Date(),
+            "selected_assets": pl.UInt32(),
+            "selected_daily_rows": pl.UInt32(),
+            "valid_rows": pl.UInt32(),
+            "valid_assets": pl.UInt32(),
         }
     ),
 }

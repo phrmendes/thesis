@@ -12,13 +12,13 @@ PARAMETERS_PATH = Path(__file__).resolve().parents[1] / "parameters.toml"
 class PathParameters(Struct, forbid_unknown_fields=True):
     """The shared data and analysis output paths."""
 
-    prices: str
-    assets: str
-    audit: str
-    buy_and_hold: str
-    portfolio: str
+    clean_prices: str
+    clean_assets: str
+    clean_audit: str
+    portfolio_values: str
+    portfolio_summary: str
     portfolio_universe: str
-    sensitivity: str
+    variant_prices: str
     tables: str
     images: str
 
