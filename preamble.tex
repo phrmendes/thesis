@@ -1,20 +1,21 @@
+% load the packages
 \usepackage[thesis]{academic-templates}
 \usepackage{booktabs}
 \usepackage{longtable}
 \usepackage[hidelinks]{hyperref}
 \usepackage{caption}
 
-\hfuzz=500pt
-\vfuzz=200pt
-\renewcommand{\headrulewidth}{0pt}
-\oneHalfIndent
+% tighten the spacing around figures
 \setlength{\intextsep}{6pt}
-\setlength{\textfloatsep}{6pt}
 
+% label tables in the ABNT style
 \renewcommand{\tableformat}{\tablename~\thetable\ --}
-\captionsetup{justification=centering}
+
+% give longtable a dummy counter, so only \captionof numbers a table
 \newcounter{greattable}
 \renewcommand{\LTcaptype}{greattable}
+
+% set the table notes single-spaced, at 85% of the table font size
 \makeatletter
 \AtBeginEnvironment{minipage}{%
     \linespread{1}%
@@ -22,6 +23,8 @@
     \fontsize{\fpeval{0.85*\f@size}pt}{\fpeval{1.02*\f@size}pt}\selectfont
 }
 \makeatother
+
+% insert one Great Tables longtable with a numbered caption and a label
 \newcommand{\insertGreatTable}[3]{%
     \par\ifdim\dimexpr\pagegoal-\pagetotal\relax<8\baselineskip\newpage\fi
     \vspace{0.5cm}%
@@ -29,7 +32,11 @@
     {\setlength{\parindent}{0pt}\setlength{\tabcolsep}{4pt}\input{#3}}%
     \vspace{0.5cm}%
 }
+
+% count figures and tables across the whole document, not by section
 \apptocmd{\thesisSettings}{\counterwithout{figure}{section}\counterwithout{table}{section}}{}{}
+
+% set the data of the cover, the catalog card, and the front matter
 \setthesis{{
         "university":"Universidade Federal do ABC",
         "faculty":"Centro de Engenharia, Modelagem e Ciências Sociais
@@ -52,8 +59,7 @@
         "thankstitle":"Agradecimentos"
 }}
 
-% Pandoc calls \maketitle after \begin{document}. The front matter
-% runs right after the title block.
+% add the front matter pages after the title block that Pandoc calls
 \let\pandocmaketitle\maketitle
 \renewcommand{\maketitle}{%
     \pandocmaketitle
